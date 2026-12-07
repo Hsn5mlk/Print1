@@ -23,6 +23,15 @@ header{height:54px;flex:0 0 54px;background:var(--blue);color:#fff;display:flex;
 .obj.selected{outline:2px solid #2878ee}
 .handle{position:absolute;width:13px;height:13px;border:2px solid white;background:#2878ee;border-radius:50%;display:none;z-index:2}
 .selected .handle{display:block}.handle.br{right:-7px;bottom:-7px;cursor:nwse-resize}.handle.tl{left:-7px;top:-7px;cursor:nwse-resize}
+.eyeToggle{position:absolute;top:3px;right:3px;width:28px;height:28px;border:0;border-radius:50%;background:#172333cc;color:#fff;font-size:15px;z-index:4;display:flex;align-items:center;justify-content:center;padding:0;cursor:pointer;touch-action:manipulation}
+.obj.hidden-object{outline:1px dashed #8994a4;background:#dce2eb66}.obj.hidden-object img{visibility:hidden}
+#arrangeScreen{display:none;position:fixed;inset:0;background:#101722cc;z-index:60;align-items:center;justify-content:center;padding:16px}
+#arrangeScreen.show{display:flex}
+.arrangeCard{width:min(100%,430px);max-height:85dvh;overflow:auto;background:#fff;border-radius:16px;padding:16px;box-shadow:0 12px 40px #0005}
+.arrangeList{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:12px 0}
+.arrangeItem{display:flex;align-items:center;gap:8px;border:1px solid #dce2eb;border-radius:9px;padding:9px;font-size:13px}
+.arrangeItem input{width:18px;height:18px;accent-color:var(--blue)}
+
 #dock{flex:0 0 auto;background:#fff;border-top:1px solid #d8dee8;box-shadow:0 -3px 12px #0001;z-index:4;max-height:42dvh;display:flex;flex-direction:column}
 #tools{display:flex;gap:3px;overflow-x:auto;padding:5px 6px 7px;flex:0 0 auto;scrollbar-width:thin}
 .tool{border:0;background:#fff;color:#596575;min-width:62px;flex:1 0 62px;max-width:95px;padding:5px 3px;border-radius:9px;display:flex;flex-direction:column;align-items:center;gap:3px;font-size:11px;white-space:nowrap}
@@ -80,7 +89,7 @@ input[type=file]{display:none}
   <button class="tool" id="cropBtn"><span class="ico">▣</span>قص</button>
   <button class="tool" id="cutBtn"><span class="ico">✂</span>قطع</button>
   <button class="tool" data-panel="rotate"><span class="ico">⟳</span>تدوير</button>
-  <button class="tool" id="duplicateBtn"><span class="ico">▤</span>نسخ</button>
+  <button class="tool" id="arrangeBtn"><span class="ico">▦</span>ترتيب</button>\n  <button class="tool" id="duplicateBtn"><span class="ico">▤</span>نسخ</button>
   <button class="tool" id="deleteBtn"><span class="ico">⌫</span>حذف</button>
  </nav>
  <div id="panel" class="open">
@@ -118,6 +127,20 @@ input[type=file]{display:none}
  <div id="cropArea"><div id="cropImageWrap"><img id="cropImage"><div id="selection"><i class="cropHandle lt"></i><i class="cropHandle rb"></i></div></div></div>
  <div class="cropfoot"><button id="cropKeep" class="primary">قص واحتفظ بالمحدد</button><button id="cropRemove">قطع المحدد (شفاف)</button></div>
 </div>
+<div id="arrangeScreen">
+ <div class="arrangeCard">
+  <div style="display:flex;align-items:center;justify-content:space-between;gap:10px">
+   <b>ترتيب الصور على ورقة A4</b>
+   <button class="btn light" id="closeArrange">إغلاق</button>
+  </div>
+  <div class="smallnote">حدد صورتين أو أكثر بعدد زوجي. كل صف يحتوي صورتين: الأولى يميناً والثانية يساراً، بهامش 1 سم من طرف الورقة، ومسافة 1 سم بين الصفوف. تبقى أبعاد الصور كما هي.</div>
+  <div id="arrangeList" class="arrangeList"></div>
+  <div class="row">
+   <button class="btn" id="applyArrange">رتّب الصور المحددة</button>
+   <button class="btn light" id="selectAllArrange">تحديد الكل</button>
+  </div>
+ </div>
+</div>
 <div id="toast"></div>
 <script>
 const $=id=>document.getElementById(id),paper=$('paper'),hint=$('hint');
@@ -130,14 +153,58 @@ document.querySelectorAll('.tool[data-panel]').forEach(b=>b.onclick=()=>{activeP
 function setSelected(o){if(selected)selected.el.classList.remove('selected');selected=o;if(o){o.el.classList.add('selected');syncSelected()}hint.style.display=objects.length?'none':'flex'}
 function syncSelected(){if(!selected)return;let f=selected.filters;$('brightness').value=f.brightness;$('contrast').value=f.contrast;$('saturate').value=f.saturate;$('hue').value=f.hue;$('rotation').value=selected.rotation;$('widthCm').value=(selected.w/paper.clientWidth*21).toFixed(2);$('heightCm').value=(selected.h/paper.clientHeight*29.7).toFixed(2);filterLabels();$('rotateVal').textContent=selected.rotation+'°'}
 function filterLabels(){$('brightVal').textContent=$('brightness').value+'%';$('contrastVal').textContent=$('contrast').value+'%';$('satVal').textContent=$('saturate').value+'%';$('hueVal').textContent=$('hue').value+'°'}
-function render(o){o.el.style.left=o.x+'px';o.el.style.top=o.y+'px';o.el.style.width=o.w+'px';o.el.style.height=o.h+'px';o.el.style.transform=`rotate(${o.rotation}deg)`;o.img.style.filter=`brightness(${o.filters.brightness}%) contrast(${o.filters.contrast}%) saturate(${o.filters.saturate}%) hue-rotate(${o.filters.hue}deg)`}
-function addObject(src){let im=new Image();im.onload=()=>{let w=Math.min(paper.clientWidth*.95,Math.max(.1,Number(store.get('docWidthCm','5')))/21*paper.clientWidth),h=Math.min(paper.clientHeight*.95,Math.max(.1,Number(store.get('docHeightCm','8.5')))/29.7*paper.clientHeight);let el=document.createElement('div');el.className='obj';let image=document.createElement('img');image.src=src;let a=document.createElement('i'),b=document.createElement('i');a.className='handle tl';b.className='handle br';el.append(image,a,b);paper.append(el);let o={x:(paper.clientWidth-w)/2,y:(paper.clientHeight-h)/2,w,h,rotation:0,filters:{brightness:100,contrast:100,saturate:100,hue:0},src,el,img:image,lock:false};objects.push(o);wire(o);render(o);setSelected(o);activePanel('image');hint.style.display='none'};im.src=src}
+function render(o){o.el.classList.toggle('hidden-object',o.visible===false);if(o.eye){o.eye.textContent=o.visible===false?'○':'◉';o.eye.title=o.visible===false?'إظهار الصورة':'إخفاء الصورة'}o.el.style.left=o.x+'px';o.el.style.top=o.y+'px';o.el.style.width=o.w+'px';o.el.style.height=o.h+'px';o.el.style.transform=`rotate(${o.rotation}deg)`;o.img.style.filter=`brightness(${o.filters.brightness}%) contrast(${o.filters.contrast}%) saturate(${o.filters.saturate}%) hue-rotate(${o.filters.hue}deg)`}
+function addObject(src){let im=new Image();im.onload=()=>{let w=Math.min(paper.clientWidth*.95,Math.max(.1,Number(store.get('docWidthCm','5')))/21*paper.clientWidth),h=Math.min(paper.clientHeight*.95,Math.max(.1,Number(store.get('docHeightCm','8.5')))/29.7*paper.clientHeight);let el=document.createElement('div');el.className='obj';let image=document.createElement('img');image.src=src;let a=document.createElement('i'),b=document.createElement('i'),eye=document.createElement('button');a.className='handle tl';b.className='handle br';eye.className='eyeToggle';eye.type='button';eye.textContent='◉';eye.title='إخفاء الصورة';el.append(image,a,b,eye);paper.append(el);let o={visible:true,eye,x:(paper.clientWidth-w)/2,y:(paper.clientHeight-h)/2,w,h,rotation:0,filters:{brightness:100,contrast:100,saturate:100,hue:0},src,el,img:image,lock:false};objects.push(o);wire(o);render(o);setSelected(o);activePanel('image');hint.style.display='none'};im.src=src}
 $('addBtn').onclick=$('addTool').onclick=()=>$('imageInput').click();
 $('imageInput').onchange=e=>{let f=e.target.files[0];if(!f)return;let r=new FileReader();r.onload=()=>addObject(r.result);r.readAsDataURL(f);e.target.value=''};
 function hideGuides(){ $('guideV').classList.remove('show'); $('guideH').classList.remove('show'); }
-function wire(o){o.el.addEventListener('pointerdown',e=>{if(e.target.classList.contains('handle')){e.stopPropagation();drag={o,mode:'resize',sx:e.clientX,sy:e.clientY,w:o.w,h:o.h};o.el.setPointerCapture(e.pointerId)}else{e.stopPropagation();setSelected(o);drag={o,mode:'move',sx:e.clientX,sy:e.clientY,x:o.x,y:o.y};o.el.setPointerCapture(e.pointerId)}});o.el.addEventListener('pointermove',e=>{if(!drag||drag.o!==o)return;let r=paper.getBoundingClientRect(),dx=(e.clientX-drag.sx)*paper.clientWidth/r.width,dy=(e.clientY-drag.sy)*paper.clientHeight/r.height;if(drag.mode==='move'){o.x=Math.max(0,Math.min(paper.clientWidth-o.w,drag.x+dx));o.y=Math.max(0,Math.min(paper.clientHeight-o.h,drag.y+dy));let cx=o.x+o.w/2,cy=o.y+o.h/2,showV=Math.abs(cx-paper.clientWidth/2)<9,showH=Math.abs(cy-paper.clientHeight/2)<9;if(showV)o.x=paper.clientWidth/2-o.w/2;if(showH)o.y=paper.clientHeight/2-o.h/2;$('guideV').classList.toggle('show',showV);$('guideH').classList.toggle('show',showH)}else{let nw=Math.max(12,drag.w+dx),nh=Math.max(12,drag.h+dy);o.w=nw;o.h=nh}render(o)});['pointerup','pointercancel'].forEach(ev=>o.el.addEventListener(ev,()=>{drag=null;hideGuides()}))}
+function wire(o){
+ o.eye.addEventListener('pointerdown',e=>e.stopPropagation());
+ o.eye.addEventListener('click',e=>{e.stopPropagation();o.visible=!o.visible;o.el.classList.toggle('hidden-object',!o.visible);o.eye.textContent=o.visible?'◉':'○';o.eye.title=o.visible?'إخفاء الصورة':'إظهار الصورة';toast(o.visible?'تم إظهار الصورة':'تم إخفاء الصورة')});
+ o.el.addEventListener('pointerdown',e=>{if(e.target===o.eye)return;if(e.target.classList.contains('handle')){e.stopPropagation();drag={o,mode:'resize',sx:e.clientX,sy:e.clientY,w:o.w,h:o.h};o.el.setPointerCapture(e.pointerId)}else{e.stopPropagation();setSelected(o);drag={o,mode:'move',sx:e.clientX,sy:e.clientY,x:o.x,y:o.y};o.el.setPointerCapture(e.pointerId)}});o.el.addEventListener('pointermove',e=>{if(!drag||drag.o!==o)return;let r=paper.getBoundingClientRect(),dx=(e.clientX-drag.sx)*paper.clientWidth/r.width,dy=(e.clientY-drag.sy)*paper.clientHeight/r.height;if(drag.mode==='move'){o.x=Math.max(0,Math.min(paper.clientWidth-o.w,drag.x+dx));o.y=Math.max(0,Math.min(paper.clientHeight-o.h,drag.y+dy));let cx=o.x+o.w/2,cy=o.y+o.h/2,showV=Math.abs(cx-paper.clientWidth/2)<9,showH=Math.abs(cy-paper.clientHeight/2)<9;if(showV)o.x=paper.clientWidth/2-o.w/2;if(showH)o.y=paper.clientHeight/2-o.h/2;$('guideV').classList.toggle('show',showV);$('guideH').classList.toggle('show',showH)}else{let nw=Math.max(12,drag.w+dx),nh=Math.max(12,drag.h+dy);o.w=nw;o.h=nh}render(o)});['pointerup','pointercancel'].forEach(ev=>o.el.addEventListener(ev,()=>{drag=null;hideGuides()}))}
 paper.addEventListener('pointerdown',e=>{if(e.target===paper||e.target===$('paperColor'))setSelected(null)});
-$('duplicateBtn').onclick=()=>{if(!selected)return toast('حدد صورة أولاً');let o=selected,el=document.createElement('div'),im=new Image();el.className='obj';im.src=o.src;let a=document.createElement('i'),b=document.createElement('i');a.className='handle tl';b.className='handle br';el.append(im,a,b);paper.append(el);let c={...o,x:Math.min(paper.clientWidth-o.w,o.x+15),y:Math.min(paper.clientHeight-o.h,o.y+15),filters:{...o.filters},el,img:im};objects.push(c);wire(c);render(c);setSelected(c);toast('تم نسخ الصورة بكل تعديلاتها')};
+
+function openArrangePicker(){
+ if(objects.length<2)return toast('أضف صورتين على الأقل');
+ const list=$('arrangeList');list.innerHTML='';
+ objects.forEach((o,i)=>{
+  const label=document.createElement('label');label.className='arrangeItem';
+  const cb=document.createElement('input');cb.type='checkbox';cb.value=String(i);
+  const name=document.createElement('span');name.textContent=`الصورة ${i+1}${o.visible===false?' (مخفية)':''}`;
+  label.append(cb,name);list.append(label);
+ });
+ $('arrangeScreen').classList.add('show');
+}
+$('arrangeBtn').onclick=openArrangePicker;
+$('closeArrange').onclick=()=>$('arrangeScreen').classList.remove('show');
+$('selectAllArrange').onclick=()=>{document.querySelectorAll('#arrangeList input[type=checkbox]').forEach(cb=>cb.checked=true)};
+$('applyArrange').onclick=()=>{
+ const indices=[...document.querySelectorAll('#arrangeList input[type=checkbox]:checked')].map(cb=>Number(cb.value));
+ if(indices.length<2)return toast('حدد صورتين على الأقل');
+ if(indices.length%2)return toast('عدد الصور المحددة لازم يكون زوجي حتى نرتبها صفوفاً من صورتين');
+ const margin=paper.clientWidth/21, gap=paper.clientHeight/29.7;
+ const pairWidth=paper.clientWidth-2*margin;
+ const rows=[];
+ for(let i=0;i<indices.length;i+=2){
+  const right=objects[indices[i]],left=objects[indices[i+1]];
+  if(right.w+left.w>pairWidth+0.5)return toast(`الصورتان ${indices[i]+1} و${indices[i+1]+1} أعرض من المساحة المتاحة؛ قلل العرض أولاً`);
+  rows.push({right,left,height:Math.max(right.h,left.h)});
+ }
+ let y=margin;
+ for(const row of rows){
+  if(y+row.height>paper.clientHeight-margin+0.5)return toast('الصور المحددة لا تتسع بالطول على ورقة A4؛ قلل ارتفاعها أو رتب عدداً أقل');
+  row.right.x=paper.clientWidth-margin-row.right.w;
+  row.left.x=margin;
+  row.right.y=y+(row.height-row.right.h)/2;
+  row.left.y=y+(row.height-row.left.h)/2;
+  render(row.right);render(row.left);
+  y+=row.height+gap;
+ }
+ setSelected(rows[0].right);
+ $('arrangeScreen').classList.remove('show');
+ toast(`تم ترتيب ${indices.length} صور بهامش 1 سم ومسافة 1 سم بين الصفوف`);
+};
+$('duplicateBtn').onclick=()=>{if(!selected)return toast('حدد صورة أولاً');let o=selected,el=document.createElement('div'),im=new Image();el.className='obj';im.src=o.src;let a=document.createElement('i'),b=document.createElement('i'),eye=document.createElement('button');a.className='handle tl';b.className='handle br';eye.className='eyeToggle';eye.type='button';eye.textContent=o.visible===false?'○':'◉';eye.title=o.visible===false?'إظهار الصورة':'إخفاء الصورة';el.append(im,a,b,eye);paper.append(el);let c={...o,eye,visible:o.visible!==false,x:Math.min(paper.clientWidth-o.w,o.x+15),y:Math.min(paper.clientHeight-o.h,o.y+15),filters:{...o.filters},el,img:im};objects.push(c);wire(c);render(c);setSelected(c);toast('تم نسخ الصورة بكل تعديلاتها')};
 $('deleteBtn').onclick=()=>{if(!selected)return toast('حدد صورة');selected.el.remove();objects=objects.filter(o=>o!==selected);setSelected(null)};
 ['brightness','contrast','saturate','hue'].forEach(id=>$(id).oninput=()=>{if(!selected)return;selected.filters[id]=+$(id).value;render(selected);filterLabels()});
 $('autoBtn').onclick=()=>{if(!selected)return;selected.filters={brightness:108,contrast:112,saturate:108,hue:0};render(selected);syncSelected();toast('تم تحسين الصورة تلقائياً بشكل تقريبي')};
@@ -174,7 +241,7 @@ async function exportCanvas(){
  let ctx=c.getContext('2d'),scale=c.width/paper.clientWidth,bg=$('pageBg').value;
  if(bg!=='transparent'){ctx.fillStyle=bg==='color'?$ ('pageColor').value:'#fff';ctx.fillRect(0,0,c.width,c.height)}
  // Wait for every source image before drawing to prevent missing images in print/export.
- const loaded=await Promise.all(objects.map(o=>new Promise((resolve,reject)=>{
+ const loaded=await Promise.all(objects.filter(o=>o.visible!==false).map(o=>new Promise((resolve,reject)=>{
   let im=new Image();im.onload=()=>resolve({o,im});im.onerror=reject;im.src=o.src;
  })));
  loaded.forEach(({o,im})=>{

@@ -55,7 +55,7 @@ input[type=file]{display:none}
 .cropfoot{flex:0 0 auto;padding:9px 12px calc(10px + env(safe-area-inset-bottom));background:#202833;display:flex;gap:8px;justify-content:center}
 .cropfoot button{background:#394657;color:white}.cropfoot button.primary{background:#2875e8}
 @media(min-width:700px){#dock{max-height:34dvh}#workspace{padding:10px}#paper{max-height:100%;height:min(100%,850px)}}
-@media print{body{display:block;height:auto;overflow:visible;background:#fff}header,#dock,#toast{display:none!important}#workspace{display:block;padding:0;height:auto}#paper{width:210mm!important;height:297mm!important;max-width:none;aspect-ratio:auto;border:0;box-shadow:none}.obj.selected{outline:none}.handle{display:none!important}}
+@page{size:A4 portrait;margin:0}\n@media print{html,body{width:210mm;height:297mm;margin:0!important;padding:0!important;overflow:hidden;background:#fff}header,#dock,#toast{display:none!important}#workspace{display:block;width:210mm;height:297mm;padding:0;margin:0}#paper{width:210mm!important;height:297mm!important;max-width:none;aspect-ratio:auto;border:0;box-shadow:none;margin:0;overflow:hidden}.obj.selected{outline:none}.handle,.guide{display:none!important}}
 </style>
 </head>
 <body>
@@ -169,11 +169,70 @@ $('selection').addEventListener('pointermove',e=>{if(!cropDrag)return;let d=crop
 ['pointerup','pointercancel'].forEach(ev=>$('selection').addEventListener(ev,()=>cropDrag=null));
 function applyCrop(remove){if(!selected)return;let img=new Image();img.onload=()=>{let wrap=$('cropImageWrap').getBoundingClientRect(),sel=$('selection').getBoundingClientRect(),ir=$('cropImage').getBoundingClientRect();let x=(sel.left-ir.left)/ir.width*img.naturalWidth,y=(sel.top-ir.top)/ir.height*img.naturalHeight,w=sel.width/ir.width*img.naturalWidth,h=sel.height/ir.height*img.naturalHeight;let c=document.createElement('canvas');if(!remove){c.width=Math.max(1,Math.round(w));c.height=Math.max(1,Math.round(h));let ctx=c.getContext('2d');ctx.filter=`brightness(${selected.filters.brightness}%) contrast(${selected.filters.contrast}%) saturate(${selected.filters.saturate}%) hue-rotate(${selected.filters.hue}deg)`;ctx.drawImage(img,x,y,w,h,0,0,c.width,c.height)}else{c.width=img.naturalWidth;c.height=img.naturalHeight;let ctx=c.getContext('2d');ctx.filter=`brightness(${selected.filters.brightness}%) contrast(${selected.filters.contrast}%) saturate(${selected.filters.saturate}%) hue-rotate(${selected.filters.hue}deg)`;ctx.drawImage(img,0,0);ctx.filter='none';ctx.globalCompositeOperation='destination-out';ctx.fillRect(x,y,w,h)}let url=c.toDataURL('image/png');selected.src=url;selected.img.src=url;if(!remove){selected.w=Math.min(selected.w,selected.h*c.width/c.height);selected.h=selected.w*c.height/c.width}selected.filters={brightness:100,contrast:100,saturate:100,hue:0};render(selected);syncSelected();$('cropScreen').classList.remove('show');toast(remove?'تم قطع الجزء المحدد':'تم قص الصورة على الجزء المحدد')};img.src=selected.src}
 $('applyCrop').onclick=()=>applyCrop(cropMode==='cut');$('cropKeep').onclick=()=>applyCrop(false);$('cropRemove').onclick=()=>applyCrop(true);
-function exportCanvas(){let c=document.createElement('canvas');c.width=2480;c.height=3508;let ctx=c.getContext('2d'),scale=c.width/paper.clientWidth,bg=$('pageBg').value;if(bg!=='transparent'){ctx.fillStyle=bg==='color'?$ ('pageColor').value:'#fff';ctx.fillRect(0,0,c.width,c.height)}objects.forEach(o=>{ctx.save();ctx.translate((o.x+o.w/2)*scale,(o.y+o.h/2)*scale);ctx.rotate(o.rotation*Math.PI/180);ctx.filter=`brightness(${o.filters.brightness}%) contrast(${o.filters.contrast}%) saturate(${o.filters.saturate}%) hue-rotate(${o.filters.hue}deg)`;let im=new Image();im.src=o.src;ctx.drawImage(im,-o.w*scale/2,-o.h*scale/2,o.w*scale,o.h*scale);ctx.restore()});return c}
-function download(){let a=document.createElement('a');a.download='مستمسكات-A4.png';a.href=exportCanvas().toDataURL('image/png');a.click();toast('تم تنزيل صورة A4')}
-$('exportBtn').onclick=()=>{download();$('menu').style.display='none'};$('printBtn').onclick=()=>{$('menu').style.display='none';window.print()};
-$('shareBtn').onclick=()=>{exportCanvas().toBlob(async blob=>{let f=new File([blob],'A4.png',{type:'image/png'});try{if(navigator.canShare?.({files:[f]}))await navigator.share({files:[f],title:'مستمسكات A4'});else download()}catch(e){}},'image/png');$('menu').style.display='none'};
-$('saveProject').onclick=()=>{let data={bg:$('pageBg').value,color:$('pageColor').value,objects:objects.map(o=>({x:o.x/paper.clientWidth,y:o.y/paper.clientHeight,w:o.w/paper.clientWidth,h:o.h/paper.clientHeight,rotation:o.rotation,filters:o.filters,src:o.src}))};let a=document.createElement('a'),u=URL.createObjectURL(new Blob([JSON.stringify(data)],{type:'application/json'}));a.href=u;a.download='مشروع-المستمسكات.json';a.click();$('menu').style.display='none'};
+async function exportCanvas(){
+ let c=document.createElement('canvas');c.width=2480;c.height=3508;
+ let ctx=c.getContext('2d'),scale=c.width/paper.clientWidth,bg=$('pageBg').value;
+ if(bg!=='transparent'){ctx.fillStyle=bg==='color'?$ ('pageColor').value:'#fff';ctx.fillRect(0,0,c.width,c.height)}
+ // Wait for every source image before drawing to prevent missing images in print/export.
+ const loaded=await Promise.all(objects.map(o=>new Promise((resolve,reject)=>{
+  let im=new Image();im.onload=()=>resolve({o,im});im.onerror=reject;im.src=o.src;
+ })));
+ loaded.forEach(({o,im})=>{
+  ctx.save();
+  ctx.translate((o.x+o.w/2)*scale,(o.y+o.h/2)*scale);
+  ctx.rotate(o.rotation*Math.PI/180);
+  ctx.filter=`brightness(${o.filters.brightness}%) contrast(${o.filters.contrast}%) saturate(${o.filters.saturate}%) hue-rotate(${o.filters.hue}deg)`;
+  ctx.drawImage(im,-o.w*scale/2,-o.h*scale/2,o.w*scale,o.h*scale);
+  ctx.restore();
+ });
+ return c;
+}
+async function download(){
+ try{
+  let c=await exportCanvas(),a=document.createElement('a');
+  a.download='مستمسكات-A4-300dpi.png';a.href=c.toDataURL('image/png');a.click();
+  toast('تم تنزيل ملف A4 بجودة 300 DPI');
+ }catch(e){toast('تعذر تجهيز الصورة؛ تأكد من تحميل الصور بالكامل')}
+}
+$('exportBtn').onclick=()=>{download();$('menu').style.display='none'};
+$('printBtn').onclick=async()=>{
+ $('menu').style.display='none';
+ // Open synchronously from the tap so the browser does not block the print window.
+ let win=window.open('about:blank','_blank');
+ if(!win){toast('المتصفح منع نافذة الطباعة. اسمح بالنوافذ المنبثقة أو نزّل PNG واطبعه بحجم 100%');return}
+ try{
+  let c=await exportCanvas(),data=c.toDataURL('image/png');
+  win.document.open();
+  win.document.write(`<!doctype html><html><head><meta charset="utf-8"><title>طباعة A4</title>
+  <style>
+  @page{size:A4 portrait;margin:0}
+  *{box-sizing:border-box}
+  html,body{margin:0;padding:0;width:210mm;height:297mm;background:#fff;overflow:hidden}
+  body{display:flex;align-items:flex-start;justify-content:flex-start}
+  img{display:block;width:210mm;height:297mm;max-width:none;max-height:none;object-fit:fill}
+  @media screen{body{width:210mm;height:297mm;margin:12px auto;box-shadow:0 0 8px #888}}
+  </style></head><body><img id="printImage" src="${data}" alt="A4"></body></html>`);
+  win.document.close();
+  let pi=win.document.getElementById('printImage');
+  const doPrint=()=>{win.focus();setTimeout(()=>win.print(),400)};
+  pi.onload=doPrint;
+  if(pi.complete)doPrint();
+ }catch(e){try{win.close()}catch(_){}toast('تعذر إنشاء معاينة الطباعة')}
+};
+$('shareBtn').onclick=async()=>{
+ try{
+  let c=await exportCanvas();
+  c.toBlob(async blob=>{
+   if(!blob){toast('تعذر تجهيز الصورة للمشاركة');return}
+   let f=new File([blob],'مستمسكات-A4-300dpi.png',{type:'image/png'});
+   try{
+    if(navigator.canShare?.({files:[f]}))await navigator.share({files:[f],title:'مستمسكات A4'});
+    else{let a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=f.name;a.click();toast('تم تنزيل الصورة؛ يمكنك مشاركتها من الاستوديو')}
+   }catch(e){}
+  },'image/png');
+ }catch(e){toast('تعذر تجهيز الصورة للمشاركة')}
+ $('menu').style.display='none';
+};
 $('menuBtn').onclick=()=>{$('menu').style.display=$('menu').style.display==='block'?'none':'block'};
 document.addEventListener('click',e=>{if(!$('menu').contains(e.target)&&e.target!==$('menuBtn'))$('menu').style.display='none'});
 window.addEventListener('resize',()=>{objects.forEach(o=>{o.x=Math.min(o.x,paper.clientWidth-o.w);o.y=Math.min(o.y,paper.clientHeight-o.h);render(o)})});

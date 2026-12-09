@@ -32,7 +32,12 @@ header{height:54px;flex:0 0 54px;background:var(--blue);color:#fff;display:flex;
 .arrangeItem{display:flex;align-items:center;gap:8px;border:1px solid #dce2eb;border-radius:9px;padding:9px;font-size:13px}
 .arrangeItem input{width:18px;height:18px;accent-color:var(--blue)}
 
-#dock{flex:0 0 auto;background:#fff;border-top:1px solid #d8dee8;box-shadow:0 -3px 12px #0001;z-index:4;max-height:42dvh;display:flex;flex-direction:column}
+#dock{flex:0 0 40dvh;height:40dvh;min-height:34dvh;max-height:40dvh;background:#fff;border-top:1px solid #d8dee8;box-shadow:0 -3px 12px #0001;z-index:4;display:flex;flex-direction:column;overflow:hidden}
+#dockToggle{height:27px;min-height:27px;flex:0 0 27px;border:0;border-bottom:1px solid var(--line);background:#f7f9fc;color:#526071;font-size:18px;line-height:1;display:flex;align-items:center;justify-content:center;touch-action:manipulation}
+#dock.collapsed{height:27px;min-height:27px;max-height:27px;flex-basis:27px}
+#dock.collapsed #tools,#dock.collapsed #panel{display:none}
+#tools{min-height:0}
+#panel{flex:1;min-height:0}
 #tools{display:flex;gap:3px;overflow-x:auto;padding:5px 6px 7px;flex:0 0 auto;scrollbar-width:thin}
 .tool{border:0;background:#fff;color:#596575;min-width:62px;flex:1 0 62px;max-width:95px;padding:5px 3px;border-radius:9px;display:flex;flex-direction:column;align-items:center;gap:3px;font-size:11px;white-space:nowrap}
 .tool .ico{font-size:21px;line-height:24px}.tool.active{background:#edf4ff;color:var(--blue)}
@@ -59,11 +64,19 @@ input[type=file]{display:none}
 #selection:before,#selection:after{content:"";position:absolute;pointer-events:none}
 #selection:before{left:33.33%;top:0;height:100%;border-left:1px solid #ffffff88;box-shadow:calc(var(--third,0px)) 0 0 #ffffff00}
 #selection:after{top:33.33%;left:0;width:100%;border-top:1px solid #ffffff88}
-.cropHandle{position:absolute;width:18px;height:18px;border:2px solid #fff;background:#2878ee;border-radius:50%;z-index:2}
-.cropHandle.rb{right:-9px;bottom:-9px;cursor:nwse-resize}.cropHandle.lt{left:-9px;top:-9px;cursor:nwse-resize}
-.cropfoot{flex:0 0 auto;padding:9px 12px calc(10px + env(safe-area-inset-bottom));background:#202833;display:flex;gap:8px;justify-content:center}
+.cropHandle{position:absolute;width:18px;height:18px;border:2px solid #fff;background:#2878ee;border-radius:50%;z-index:2;touch-action:none}
+.cropHandle.tl{left:-9px;top:-9px;cursor:nwse-resize}.cropHandle.tr{right:-9px;top:-9px;cursor:nesw-resize}
+.cropHandle.bl{left:-9px;bottom:-9px;cursor:nesw-resize}.cropHandle.br{right:-9px;bottom:-9px;cursor:nwse-resize}
+.cropHandle.tm{left:50%;top:-9px;transform:translateX(-50%);cursor:ns-resize}
+.cropHandle.bm{left:50%;bottom:-9px;transform:translateX(-50%);cursor:ns-resize}
+.cropHandle.ml{left:-9px;top:50%;transform:translateY(-50%);cursor:ew-resize}
+.cropHandle.mr{right:-9px;top:50%;transform:translateY(-50%);cursor:ew-resize}
+.croprotate{flex:0 0 auto;padding:8px 14px;background:#202833;color:#fff;display:flex;align-items:center;gap:12px}
+.croprotate label{font-size:12px;white-space:nowrap}.croprotate input{flex:1;min-width:0;accent-color:#2878ee}
+.croprotate span{font-size:12px;min-width:38px;text-align:center}
+.cropfoot{flex:0 0 auto;padding:9px 12px calc(10px + env(safe-area-inset-bottom));background:#202833;display:flex;gap:8px;justify-content:center;flex-wrap:wrap}
 .cropfoot button{background:#394657;color:white}.cropfoot button.primary{background:#2875e8}
-@media(min-width:700px){#dock{max-height:34dvh}#workspace{padding:10px}#paper{max-height:100%;height:min(100%,850px)}}
+@media(min-width:700px){#dock{flex-basis:34dvh;height:34dvh;max-height:34dvh;min-height:220px}#dock.collapsed{height:27px;min-height:27px;max-height:27px;flex-basis:27px}#workspace{padding:10px}#paper{max-height:100%;height:min(100%,1000px)}}
 @page{size:A4 portrait;margin:0}\n@media print{html,body{width:210mm;height:297mm;margin:0!important;padding:0!important;overflow:hidden;background:#fff}header,#dock,#toast{display:none!important}#workspace{display:block;width:210mm;height:297mm;padding:0;margin:0}#paper{width:210mm!important;height:297mm!important;max-width:none;aspect-ratio:auto;border:0;box-shadow:none;margin:0;overflow:hidden}.obj.selected{outline:none}.handle,.guide{display:none!important}}
 </style>
 </head>
@@ -79,8 +92,9 @@ input[type=file]{display:none}
  </div>
 </header>
 <main id="workspace"><div id="paper"><div id="paperColor"></div><div id="guideV" class="guide v"></div><div id="guideH" class="guide h"></div><div id="hint">ورقة A4 جاهزة — أضف صورة للبدء</div></div></main>
-<input type="file" id="imageInput" accept="image/*">
+<input type="file" id="imageInput" accept="image/*" multiple>
 <section id="dock">
+ <button id="dockToggle" type="button" aria-label="إخفاء شريط الأدوات" title="إخفاء شريط الأدوات">⌄</button>
  <nav id="tools">
   <button class="tool active" data-panel="page"><span class="ico">▧</span>الخلفية</button>
   <button class="tool" id="addTool"><span class="ico">＋</span>إضافة صورة</button>
@@ -124,7 +138,13 @@ input[type=file]{display:none}
 </section>
 <div id="cropScreen">
  <div class="crophead"><button class="cancel" id="cancelCrop">إلغاء</button><b id="cropTitle">قص الصورة</b><button class="done" id="applyCrop">تم</button></div>
- <div id="cropArea"><div id="cropImageWrap"><img id="cropImage"><div id="selection"><i class="cropHandle lt"></i><i class="cropHandle rb"></i></div></div></div>
+ <div id="cropArea"><div id="cropImageWrap"><img id="cropImage"><div id="selection">
+  <i class="cropHandle tl" data-edge="tl"></i><i class="cropHandle tr" data-edge="tr"></i>
+  <i class="cropHandle bl" data-edge="bl"></i><i class="cropHandle br" data-edge="br"></i>
+  <i class="cropHandle tm" data-edge="t"></i><i class="cropHandle bm" data-edge="b"></i>
+  <i class="cropHandle ml" data-edge="l"></i><i class="cropHandle mr" data-edge="r"></i>
+ </div></div></div>
+ <div class="croprotate"><label for="cropRotation">تدوير</label><input id="cropRotation" type="range" min="-180" max="180" value="0" step="1"><span id="cropRotationVal">0°</span></div>
  <div class="cropfoot"><button id="cropKeep" class="primary">قص واحتفظ بالمحدد</button><button id="cropRemove">قطع المحدد (شفاف)</button></div>
 </div>
 <div id="arrangeScreen">
@@ -144,24 +164,60 @@ input[type=file]{display:none}
 <div id="toast"></div>
 <script>
 const $=id=>document.getElementById(id),paper=$('paper'),hint=$('hint');
-let objects=[],selected=null,drag=null,cropMode='crop',cropDrag=null,cropBase=null;
+let objects=[],selected=null,drag=null,cropMode='crop',cropDrag=null,cropBase=null,cropAngle=0;
 const store={get(k,d){try{return localStorage.getItem(k)??d}catch(e){return d}},set(k,v){try{localStorage.setItem(k,v)}catch(e){}}};
 $('widthCm').value=store.get('docWidthCm','5');$('heightCm').value=store.get('docHeightCm','5');
 function toast(s){let t=$('toast');t.textContent=s;t.classList.add('show');clearTimeout(toast.timer);toast.timer=setTimeout(()=>t.classList.remove('show'),2000)}
+$('dockToggle').onclick=()=>{
+ const wasCollapsed=$('dock').classList.contains('collapsed');
+ if(!wasCollapsed){
+  // Lock the current A4 dimensions before the workspace expands.
+  const r=paper.getBoundingClientRect();
+  paper.style.width=r.width+'px';
+  paper.style.height=r.height+'px';
+ }
+ $('dock').classList.toggle('collapsed');
+ $('dockToggle').textContent=wasCollapsed?'⌄':'⌃';
+ $('dockToggle').title=wasCollapsed?'إخفاء شريط الأدوات':'إظهار شريط الأدوات';
+ $('dockToggle').setAttribute('aria-label',$('dockToggle').title);
+};
 function activePanel(name){['page','image','size','rotate'].forEach(n=>$(n+'Panel').hidden=n!==name);document.querySelectorAll('.tool[data-panel]').forEach(b=>b.classList.toggle('active',b.dataset.panel===name));$('panel').classList.add('open')}
 document.querySelectorAll('.tool[data-panel]').forEach(b=>b.onclick=()=>{activePanel(b.dataset.panel);if(b.dataset.panel!=='page'&&!selected)toast('أضف صورة وحددها أولاً')});
 function setSelected(o){if(selected)selected.el.classList.remove('selected');selected=o;if(o){o.el.classList.add('selected');syncSelected()}hint.style.display=objects.length?'none':'flex'}
 function syncSelected(){if(!selected)return;let f=selected.filters;$('brightness').value=f.brightness;$('contrast').value=f.contrast;$('saturate').value=f.saturate;$('hue').value=f.hue;$('rotation').value=selected.rotation;$('widthCm').value=(selected.w/paper.clientWidth*21).toFixed(2);$('heightCm').value=(selected.h/paper.clientHeight*29.7).toFixed(2);filterLabels();$('rotateVal').textContent=selected.rotation+'°'}
 function filterLabels(){$('brightVal').textContent=$('brightness').value+'%';$('contrastVal').textContent=$('contrast').value+'%';$('satVal').textContent=$('saturate').value+'%';$('hueVal').textContent=$('hue').value+'°'}
 function render(o){o.el.classList.toggle('hidden-object',o.visible===false);if(o.eye){o.eye.textContent=o.visible===false?'○':'◉';o.eye.title=o.visible===false?'إظهار الصورة':'إخفاء الصورة'}o.el.style.left=o.x+'px';o.el.style.top=o.y+'px';o.el.style.width=o.w+'px';o.el.style.height=o.h+'px';o.el.style.transform=`rotate(${o.rotation}deg)`;o.img.style.filter=`brightness(${o.filters.brightness}%) contrast(${o.filters.contrast}%) saturate(${o.filters.saturate}%) hue-rotate(${o.filters.hue}deg)`}
-function addObject(src){let im=new Image();im.onload=()=>{let w=Math.min(paper.clientWidth*.95,Math.max(.1,Number(store.get('docWidthCm','5')))/21*paper.clientWidth),h=Math.min(paper.clientHeight*.95,Math.max(.1,Number(store.get('docHeightCm','8.5')))/29.7*paper.clientHeight);let el=document.createElement('div');el.className='obj';let image=document.createElement('img');image.src=src;let a=document.createElement('i'),b=document.createElement('i'),eye=document.createElement('button');a.className='handle tl';b.className='handle br';eye.className='eyeToggle';eye.type='button';eye.textContent='◉';eye.title='إخفاء الصورة';el.append(image,a,b,eye);paper.append(el);let o={visible:true,eye,x:(paper.clientWidth-w)/2,y:(paper.clientHeight-h)/2,w,h,rotation:0,filters:{brightness:100,contrast:100,saturate:100,hue:0},src,el,img:image,lock:false};objects.push(o);wire(o);render(o);setSelected(o);activePanel('image');hint.style.display='none'};im.src=src}
+function addObject(src,offsetIndex=0){let im=new Image();im.onload=()=>{let w=Math.min(paper.clientWidth*.95,Math.max(.1,Number(store.get('docWidthCm','5')))/21*paper.clientWidth),h=Math.min(paper.clientHeight*.95,Math.max(.1,Number(store.get('docHeightCm','8.5')))/29.7*paper.clientHeight);let el=document.createElement('div');el.className='obj';let image=document.createElement('img');image.src=src;let a=document.createElement('i'),b=document.createElement('i'),eye=document.createElement('button');a.className='handle tl';b.className='handle br';eye.className='eyeToggle';eye.type='button';eye.textContent='◉';eye.title='إخفاء الصورة';el.append(image,a,b,eye);paper.append(el);let offset=offsetIndex*14;let o={visible:true,eye,x:Math.max(0,Math.min(paper.clientWidth-w,(paper.clientWidth-w)/2+offset)),y:Math.max(0,Math.min(paper.clientHeight-h,(paper.clientHeight-h)/2+offset)),w,h,rotation:0,filters:{brightness:100,contrast:100,saturate:100,hue:0},src,el,img:image,lock:false};objects.push(o);wire(o);render(o);setSelected(o);activePanel('image');hint.style.display='none'};im.src=src}
 $('addBtn').onclick=$('addTool').onclick=()=>$('imageInput').click();
-$('imageInput').onchange=e=>{let f=e.target.files[0];if(!f)return;let r=new FileReader();r.onload=()=>addObject(r.result);r.readAsDataURL(f);e.target.value=''};
-function hideGuides(){ $('guideV').classList.remove('show'); $('guideH').classList.remove('show'); }
+$('imageInput').onchange=e=>{const files=Array.from(e.target.files||[]).filter(f=>f.type.startsWith('image/'));if(!files.length)return;files.forEach((f,i)=>{let r=new FileReader();r.onload=()=>addObject(r.result,i);r.readAsDataURL(f)});toast(files.length>1?`جاري إضافة ${files.length} صور`:'جاري إضافة الصورة');e.target.value=''};
+function hideGuides(){ $('guideV').classList.remove('show'); $('guideH').classList.remove('show'); $('guideV').style.left=''; $('guideH').style.top=''; }
+function smartAlign(o,x,y){
+ const threshold=9,ox=o.w/2,oy=o.h/2;
+ let bestX={delta:Infinity,at:0},bestY={delta:Infinity,at:0};
+ const xAnchors=[{v:x,k:0},{v:x+ox,k:1},{v:x+o.w,k:2}];
+ const yAnchors=[{v:y,k:0},{v:y+oy,k:1},{v:y+o.h,k:2}];
+ const targets=objects.filter(other=>other!==o&&other.visible!==false);
+ // مركز الورقة يبقى نقطة محاذاة إضافية مثل السابق.
+ const paperX=paper.clientWidth/2,paperY=paper.clientHeight/2;
+ const considerX=(moving,target)=>{let d=target-moving;if(Math.abs(d)<Math.abs(bestX.delta))bestX={delta:d,at:target}};
+ const considerY=(moving,target)=>{let d=target-moving;if(Math.abs(d)<Math.abs(bestY.delta))bestY={delta:d,at:target}};
+ considerX(x+ox,paperX);considerY(y+oy,paperY);
+ targets.forEach(t=>{
+  const tx=[t.x,t.x+t.w/2,t.x+t.w],ty=[t.y,t.y+t.h/2,t.y+t.h];
+  xAnchors.forEach(a=>tx.forEach(v=>considerX(a.v,v)));
+  yAnchors.forEach(a=>ty.forEach(v=>considerY(a.v,v)));
+ });
+ let showV=Math.abs(bestX.delta)<=threshold,showH=Math.abs(bestY.delta)<=threshold;
+ if(showV)x+=bestX.delta;if(showH)y+=bestY.delta;
+ $('guideV').style.left=(showV?bestX.at:paper.clientWidth/2)+'px';
+ $('guideH').style.top=(showH?bestY.at:paper.clientHeight/2)+'px';
+ $('guideV').classList.toggle('show',showV);$('guideH').classList.toggle('show',showH);
+ return {x,y};
+}
 function wire(o){
  o.eye.addEventListener('pointerdown',e=>e.stopPropagation());
  o.eye.addEventListener('click',e=>{e.stopPropagation();o.visible=!o.visible;o.el.classList.toggle('hidden-object',!o.visible);o.eye.textContent=o.visible?'◉':'○';o.eye.title=o.visible?'إخفاء الصورة':'إظهار الصورة';toast(o.visible?'تم إظهار الصورة':'تم إخفاء الصورة')});
- o.el.addEventListener('pointerdown',e=>{if(e.target===o.eye)return;if(e.target.classList.contains('handle')){e.stopPropagation();drag={o,mode:'resize',sx:e.clientX,sy:e.clientY,w:o.w,h:o.h};o.el.setPointerCapture(e.pointerId)}else{e.stopPropagation();setSelected(o);drag={o,mode:'move',sx:e.clientX,sy:e.clientY,x:o.x,y:o.y};o.el.setPointerCapture(e.pointerId)}});o.el.addEventListener('pointermove',e=>{if(!drag||drag.o!==o)return;let r=paper.getBoundingClientRect(),dx=(e.clientX-drag.sx)*paper.clientWidth/r.width,dy=(e.clientY-drag.sy)*paper.clientHeight/r.height;if(drag.mode==='move'){o.x=Math.max(0,Math.min(paper.clientWidth-o.w,drag.x+dx));o.y=Math.max(0,Math.min(paper.clientHeight-o.h,drag.y+dy));let cx=o.x+o.w/2,cy=o.y+o.h/2,showV=Math.abs(cx-paper.clientWidth/2)<9,showH=Math.abs(cy-paper.clientHeight/2)<9;if(showV)o.x=paper.clientWidth/2-o.w/2;if(showH)o.y=paper.clientHeight/2-o.h/2;$('guideV').classList.toggle('show',showV);$('guideH').classList.toggle('show',showH)}else{let nw=Math.max(12,drag.w+dx),nh=Math.max(12,drag.h+dy);o.w=nw;o.h=nh}render(o)});['pointerup','pointercancel'].forEach(ev=>o.el.addEventListener(ev,()=>{drag=null;hideGuides()}))}
+ o.el.addEventListener('pointerdown',e=>{if(e.target===o.eye)return;if(e.target.classList.contains('handle')){e.stopPropagation();drag={o,mode:'resize',sx:e.clientX,sy:e.clientY,w:o.w,h:o.h};o.el.setPointerCapture(e.pointerId)}else{e.stopPropagation();setSelected(o);drag={o,mode:'move',sx:e.clientX,sy:e.clientY,x:o.x,y:o.y};o.el.setPointerCapture(e.pointerId)}});o.el.addEventListener('pointermove',e=>{if(!drag||drag.o!==o)return;let r=paper.getBoundingClientRect(),dx=(e.clientX-drag.sx)*paper.clientWidth/r.width,dy=(e.clientY-drag.sy)*paper.clientHeight/r.height;if(drag.mode==='move'){let nx=Math.max(0,Math.min(paper.clientWidth-o.w,drag.x+dx)),ny=Math.max(0,Math.min(paper.clientHeight-o.h,drag.y+dy));let aligned=smartAlign(o,nx,ny);o.x=Math.max(0,Math.min(paper.clientWidth-o.w,aligned.x));o.y=Math.max(0,Math.min(paper.clientHeight-o.h,aligned.y))}else{let nw=Math.max(12,drag.w+dx),nh=Math.max(12,drag.h+dy);o.w=nw;o.h=nh}render(o)});['pointerup','pointercancel'].forEach(ev=>o.el.addEventListener(ev,()=>{drag=null;hideGuides()}))}
 paper.addEventListener('pointerdown',e=>{if(e.target===paper||e.target===$('paperColor'))setSelected(null)});
 
 function openArrangePicker(){
@@ -226,15 +282,61 @@ $('heightCm').oninput=()=>applyOneDimension('height');
 $('applySize').onclick=()=>{if(!selected)return toast('حدد صورة أولاً');applyOneDimension('width');applyOneDimension('height');toast('تم تطبيق القياس بالسنتيمتر على الصورة المحددة')};
 $('pageBg').onchange=()=>{let v=$('pageBg').value;paper.classList.toggle('transparent',v==='transparent');$('paperColor').style.display=v==='transparent'?'none':'block';$('paperColor').style.background=v==='color'?$ ('pageColor').value:'#fff'};
 $('pageColor').oninput=()=>{if($('pageBg').value==='color')$('paperColor').style.background=$('pageColor').value};
-function openCrop(mode){if(!selected)return toast('حدد صورة أولاً');cropMode=mode;$('cropTitle').textContent=mode==='crop'?'قص الصورة':'قطع جزء من الصورة';$('cropImage').src=selected.src;$('cropScreen').classList.add('show');requestAnimationFrame(()=>{let im=$('cropImage'),wrap=$('cropImageWrap');let w=im.clientWidth,h=im.clientHeight;$('selection').style.cssText=`left:${w*.1}px;top:${h*.1}px;width:${w*.8}px;height:${h*.8}px`; // overwritten below using percentages
-$('selection').style.left='10%';$('selection').style.top='10%';$('selection').style.width='80%';$('selection').style.height='80%';})}
+function setCropPreview(src,resetSelection=false){
+ let im=$('cropImage');
+ im.onload=()=>{if(resetSelection){$('selection').style.left='10%';$('selection').style.top='10%';$('selection').style.width='80%';$('selection').style.height='80%'}};
+ im.src=src;
+}
+function rotatedCropSource(angle){
+ return new Promise((resolve,reject)=>{
+  let im=new Image();im.onload=()=>{
+   let rad=angle*Math.PI/180,cos=Math.abs(Math.cos(rad)),sin=Math.abs(Math.sin(rad));
+   let w=Math.max(1,Math.ceil(im.naturalWidth*cos+im.naturalHeight*sin));
+   let h=Math.max(1,Math.ceil(im.naturalWidth*sin+im.naturalHeight*cos));
+   let c=document.createElement('canvas');c.width=w;c.height=h;
+   let ctx=c.getContext('2d');ctx.translate(w/2,h/2);ctx.rotate(rad);
+   ctx.drawImage(im,-im.naturalWidth/2,-im.naturalHeight/2);
+   resolve(c.toDataURL('image/png'));
+  };im.onerror=reject;im.src=cropBase;
+ });
+}
+function openCrop(mode){
+ if(!selected)return toast('حدد صورة أولاً');
+ cropMode=mode;cropBase=selected.src;cropAngle=0;
+ $('cropTitle').textContent=mode==='crop'?'قص الصورة':'قطع جزء من الصورة';
+ $('cropRotation').value=0;$('cropRotationVal').textContent='0°';
+ setCropPreview(cropBase,true);$('cropScreen').classList.add('show');
+}
 $('cropBtn').onclick=()=>openCrop('crop');$('cutBtn').onclick=()=>openCrop('cut');
 $('cancelCrop').onclick=()=>$('cropScreen').classList.remove('show');
-function startSelection(e){let s=$('selection'),wrap=$('cropImageWrap'),rect=wrap.getBoundingClientRect(),sr=s.getBoundingClientRect(),target=e.target;let mode=target.classList.contains('cropHandle')?'resize':'move';cropDrag={mode,sx:e.clientX,sy:e.clientY,left:sr.left-rect.left,top:sr.top-rect.top,width:sr.width,height:sr.height,rect};s.setPointerCapture(e.pointerId);e.preventDefault()}
+function startSelection(e){
+ let s=$('selection'),wrap=$('cropImageWrap'),rect=wrap.getBoundingClientRect(),sr=s.getBoundingClientRect(),handle=e.target.closest('.cropHandle');
+ let edge=handle?handle.dataset.edge:'',mode=handle?'resize':'move';
+ cropDrag={mode,edge,sx:e.clientX,sy:e.clientY,left:sr.left-rect.left,top:sr.top-rect.top,width:sr.width,height:sr.height};
+ s.setPointerCapture(e.pointerId);e.preventDefault();
+}
 $('selection').addEventListener('pointerdown',startSelection);
-$('selection').addEventListener('pointermove',e=>{if(!cropDrag)return;let d=cropDrag,dx=e.clientX-d.sx,dy=e.clientY-d.sy,wrap=$('cropImageWrap').getBoundingClientRect(),s=$('selection');if(d.mode==='move'){let l=Math.max(0,Math.min(wrap.width-d.width,d.left+dx)),t=Math.max(0,Math.min(wrap.height-d.height,d.top+dy));s.style.left=l+'px';s.style.top=t+'px'}else{let w=Math.max(25,Math.min(wrap.width-d.left,d.width+dx)),h=Math.max(25,Math.min(wrap.height-d.top,d.height+dy));s.style.width=w+'px';s.style.height=h+'px'}});
+$('selection').addEventListener('pointermove',e=>{
+ if(!cropDrag)return;
+ let d=cropDrag,dx=e.clientX-d.sx,dy=e.clientY-d.sy,wrap=$('cropImageWrap').getBoundingClientRect(),s=$('selection');
+ let l=d.left,t=d.top,r=d.left+d.width,b=d.top+d.height,min=24;
+ if(d.mode==='move'){
+  l=Math.max(0,Math.min(wrap.width-d.width,d.left+dx));t=Math.max(0,Math.min(wrap.height-d.height,d.top+dy));r=l+d.width;b=t+d.height;
+ }else{
+  if(d.edge.includes('l'))l=Math.max(0,Math.min(r-min,d.left+dx));
+  if(d.edge.includes('r'))r=Math.min(wrap.width,Math.max(l+min,d.left+d.width+dx));
+  if(d.edge.includes('t'))t=Math.max(0,Math.min(b-min,d.top+dy));
+  if(d.edge.includes('b'))b=Math.min(wrap.height,Math.max(t+min,d.top+d.height+dy));
+ }
+ s.style.left=l+'px';s.style.top=t+'px';s.style.width=(r-l)+'px';s.style.height=(b-t)+'px';
+});
 ['pointerup','pointercancel'].forEach(ev=>$('selection').addEventListener(ev,()=>cropDrag=null));
-function applyCrop(remove){if(!selected)return;let img=new Image();img.onload=()=>{let wrap=$('cropImageWrap').getBoundingClientRect(),sel=$('selection').getBoundingClientRect(),ir=$('cropImage').getBoundingClientRect();let x=(sel.left-ir.left)/ir.width*img.naturalWidth,y=(sel.top-ir.top)/ir.height*img.naturalHeight,w=sel.width/ir.width*img.naturalWidth,h=sel.height/ir.height*img.naturalHeight;let c=document.createElement('canvas');if(!remove){c.width=Math.max(1,Math.round(w));c.height=Math.max(1,Math.round(h));let ctx=c.getContext('2d');ctx.filter=`brightness(${selected.filters.brightness}%) contrast(${selected.filters.contrast}%) saturate(${selected.filters.saturate}%) hue-rotate(${selected.filters.hue}deg)`;ctx.drawImage(img,x,y,w,h,0,0,c.width,c.height)}else{c.width=img.naturalWidth;c.height=img.naturalHeight;let ctx=c.getContext('2d');ctx.filter=`brightness(${selected.filters.brightness}%) contrast(${selected.filters.contrast}%) saturate(${selected.filters.saturate}%) hue-rotate(${selected.filters.hue}deg)`;ctx.drawImage(img,0,0);ctx.filter='none';ctx.globalCompositeOperation='destination-out';ctx.fillRect(x,y,w,h)}let url=c.toDataURL('image/png');selected.src=url;selected.img.src=url;if(!remove){selected.w=Math.min(selected.w,selected.h*c.width/c.height);selected.h=selected.w*c.height/c.width}selected.filters={brightness:100,contrast:100,saturate:100,hue:0};render(selected);syncSelected();$('cropScreen').classList.remove('show');toast(remove?'تم قطع الجزء المحدد':'تم قص الصورة على الجزء المحدد')};img.src=selected.src}
+$('cropRotation').oninput=async()=>{
+ cropAngle=+$('cropRotation').value;$('cropRotationVal').textContent=cropAngle+'°';
+ try{let src=cropAngle===0?cropBase:await rotatedCropSource(cropAngle);setCropPreview(src,false)}
+ catch(e){toast('تعذر تدوير الصورة')}
+};
+function applyCrop(remove){if(!selected)return;let img=new Image();img.onload=()=>{let wrap=$('cropImageWrap').getBoundingClientRect(),sel=$('selection').getBoundingClientRect(),ir=$('cropImage').getBoundingClientRect();let x=(sel.left-ir.left)/ir.width*img.naturalWidth,y=(sel.top-ir.top)/ir.height*img.naturalHeight,w=sel.width/ir.width*img.naturalWidth,h=sel.height/ir.height*img.naturalHeight;let c=document.createElement('canvas');if(!remove){c.width=Math.max(1,Math.round(w));c.height=Math.max(1,Math.round(h));let ctx=c.getContext('2d');ctx.filter=`brightness(${selected.filters.brightness}%) contrast(${selected.filters.contrast}%) saturate(${selected.filters.saturate}%) hue-rotate(${selected.filters.hue}deg)`;ctx.drawImage(img,x,y,w,h,0,0,c.width,c.height)}else{c.width=img.naturalWidth;c.height=img.naturalHeight;let ctx=c.getContext('2d');ctx.filter=`brightness(${selected.filters.brightness}%) contrast(${selected.filters.contrast}%) saturate(${selected.filters.saturate}%) hue-rotate(${selected.filters.hue}deg)`;ctx.drawImage(img,0,0);ctx.filter='none';ctx.globalCompositeOperation='destination-out';ctx.fillRect(x,y,w,h)}let url=c.toDataURL('image/png');selected.src=url;selected.img.src=url;if(!remove){selected.w=Math.min(selected.w,selected.h*c.width/c.height);selected.h=selected.w*c.height/c.width}selected.filters={brightness:100,contrast:100,saturate:100,hue:0};render(selected);syncSelected();$('cropScreen').classList.remove('show');toast(remove?'تم قطع الجزء المحدد':'تم قص الصورة على الجزء المحدد')};img.src=$('cropImage').src}
 $('applyCrop').onclick=()=>applyCrop(cropMode==='cut');$('cropKeep').onclick=()=>applyCrop(false);$('cropRemove').onclick=()=>applyCrop(true);
 async function exportCanvas(){
  let c=document.createElement('canvas');c.width=2480;c.height=3508;
